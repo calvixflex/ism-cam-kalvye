@@ -83,9 +83,15 @@ jobs:
           import java.util.*;
           public class Keys extends InputMethodService {
               boolean shift;
-              public View onCreateInputView() { return new Board(this); }
+              public View onCreateInputView() {
+                  Window w = getWindow().getWindow();
+                  w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+                  if (android.os.Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+                  w.setNavigationBarColor(0);
+                  return new Board(this);
+              }
 
-              class Key { String t, hint; RectF r = new RectF(); Key(String t) { this.t = t; } }
+              class Key { long hit; float tx, ty; String t, hint; RectF r = new RectF(); Key(String t) { this.t = t; } }
 
               class Board extends View {
                   final Locale tr = new Locale("tr", "TR");
@@ -155,16 +161,34 @@ jobs:
 
                   protected void onDraw(Canvas c) {
                       p.setStyle(Paint.Style.FILL);
-                      p.setShader(new LinearGradient(0, 0, getWidth(), getHeight(),
-                          new int[]{0xff14324a, 0xff3b2a6b, 0xff0f5f5a}, null, Shader.TileMode.CLAMP));
+                      p.setShader(null);
+                      p.setColor(0x66000000); // arka plan saydamligi: ilk iki hane (00 = tam seffaf)
                       c.drawRect(0, 0, getWidth(), getHeight(), p);
                       for (Key k : keys) {
                           RectF r = k.r;
                           float round = 11 * d;
+                          // animasyon: 0 = yeni basildi, 1 = bitti
+                          float q = Math.min(1, (android.os.SystemClock.uptimeMillis() - k.hit) / 280f);
+                          c.save();
+                          if (q < 1) {
+                              float sc = 1 - 0.12f * (float) Math.sin(Math.PI * q) * (1 - q * 0.5f);
+                              c.scale(sc, sc, r.centerX(), r.centerY());
+                              postInvalidateOnAnimation();
+                          }
                           boolean on = k == down || (k.t.equals("⇧") && shift);
                           p.setShader(new LinearGradient(0, r.top, 0, r.bottom,
                               on ? 0xccbfe6ff : 0x55ffffff, on ? 0x887cc4ff : 0x18ffffff, Shader.TileMode.CLAMP));
                           c.drawRoundRect(r, round, round, p);
+                          if (q < 1) {
+                              Path clip = new Path();
+                              clip.addRoundRect(r, round, round, Path.Direction.CW);
+                              c.save();
+                              c.clipPath(clip);
+                              p.setShader(null);
+                              p.setColor(Color.argb((int) (170 * (1 - q)), 150, 215, 255));
+                              c.drawCircle(k.tx, k.ty, 20 * u() + q * r.width() * 1.2f, p);
+                              c.restore();
+                          }
                           p.setStyle(Paint.Style.STROKE);
                           p.setStrokeWidth(d);
                           p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
@@ -184,7 +208,20 @@ jobs:
                               p.setTextSize(36 * u());
                               c.drawText("Türkçe", r.centerX(), r.centerY() + 12 * u(), p);
                           }
+                          c.restore();
                       }
+                  }
+
+                  // bosluga basilirsa en yakin tus secilir
+                  Key nearest(float x, float y) {
+                      Key best = null;
+                      float min = Float.MAX_VALUE;
+                      for (Key k : keys) {
+                          float dx = Math.max(0, Math.max(k.r.left - x, x - k.r.right));
+                          float dy = Math.max(0, Math.max(k.r.top - y, y - k.r.bottom));
+                          if (dx * dx + dy * dy < min) { min = dx * dx + dy * dy; best = k; }
+                      }
+                      return best;
                   }
 
                   public boolean onTouchEvent(MotionEvent e) {
@@ -193,7 +230,8 @@ jobs:
                           int i = e.getActionIndex();
                           h.removeCallbacks(repeat);
                           h.removeCallbacks(hold);
-                          for (Key k : keys) if (k.r.contains(e.getX(i), e.getY(i))) { down = k; press(k); if (k.hint != null) h.postDelayed(hold, 350); break; }
+                          Key k = nearest(e.getX(i), e.getY(i));
+                          if (k != null) { down = k; k.hit = android.os.SystemClock.uptimeMillis(); k.tx = e.getX(i); k.ty = e.getY(i); press(k); if (k.hint != null) h.postDelayed(hold, 350); }
                           invalidate();
                       } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_UP) {
                           h.removeCallbacks(repeat);
