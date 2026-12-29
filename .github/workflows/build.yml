@@ -82,9 +82,10 @@ jobs:
           import android.view.inputmethod.*;
           import java.util.*;
           public class Keys extends InputMethodService {
+              boolean shift;
               public View onCreateInputView() { return new Board(this); }
 
-              class Key { String t; float w; RectF r = new RectF(); Key(String t, float w) { this.t = t; this.w = w; } }
+              class Key { String t, hint; RectF r = new RectF(); Key(String t) { this.t = t; } }
 
               class Board extends View {
                   final Locale tr = new Locale("tr", "TR");
@@ -92,45 +93,60 @@ jobs:
                   final float d = getResources().getDisplayMetrics().density;
                   final Handler h = new Handler(Looper.getMainLooper());
                   final List<Key> keys = new ArrayList<>();
-                  boolean shift, symbols;
+                  boolean symbols, emoji;
                   Key down;
+                  final Runnable hold = () -> {
+                      InputConnection ic = getCurrentInputConnection();
+                      if (ic == null || down == null) return;
+                      ic.deleteSurroundingText(1, 0);
+                      ic.commitText(down.hint, 1);
+                  };
                   final Runnable repeat = new Runnable() {
                       public void run() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(this, 60); }
                   };
                   Board(Context c) { super(c); }
 
+                  // olculer 1080 piksel genislige gore
+                  float u() { return getWidth() / 1080f; }
+
                   protected void onMeasure(int w, int hs) {
-                      int nav = 0;
-                      WindowInsets in = getRootWindowInsets();
-                      if (in != null) nav = in.getStableInsetBottom();
-                      setMeasuredDimension(MeasureSpec.getSize(w), (int) (270 * d) + nav);
+                      int width = MeasureSpec.getSize(w);
+                      setMeasuredDimension(width, width * 594 / 1080);
+                  }
+
+                  Key add(String t, float x, float w, int row) {
+                      Key k = new Key(t);
+                      float y = 30 + row * 140.5f;
+                      k.r.set(x * u(), y * u(), (x + w) * u(), (y + 112) * u());
+                      keys.add(k);
+                      return k;
                   }
 
                   void layoutKeys() {
                       keys.clear();
-                      String[] rows = symbols
-                          ? new String[]{"1234567890", "@#₺_&-+()/", "*\"':;!?%=", "⇧[]{}<>\\|⌫"}
-                          : new String[]{"1234567890", "qwertyuıopğü", "asdfghjklşi", "⇧zxcvbnmöç⌫"};
-                      float y = 6 * d, rh = 50 * d;
-                      for (String row : rows) {
-                          List<Key> line = new ArrayList<>();
-                          for (char ch : row.toCharArray()) line.add(new Key("" + ch, ch == '⇧' || ch == '⌫' ? 1.4f : 1));
-                          place(line, y, rh);
-                          y += rh;
+                      if (emoji) {
+                          String[] e = ("😂 🤣 😊 😍 🥰 😘 😎 🤔 😅 😭 😡 🥺 😴 🤯 😱 🙄 😏 😉 "
+                              + "👍 👎 👏 🙏 💪 🤝 👀 🔥 ❤️ 💔 💯 🎉 ✨ 😈 💀 🤡 🫡 🥳").split(" ");
+                          for (int n = 0; n < e.length && n < 26; n++) add(e[n], 9 + (n % 9) * 118, 118, n / 9);
+                      } else {
+                          String[] rows = symbols
+                              ? new String[]{"1234567890-=", "@#₺_&+()/*\"", "':;!?%[]<"}
+                              : new String[]{"qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"};
+                          for (int n = 0; n < rows[0].length(); n++) {
+                              Key k = add("" + rows[0].charAt(n), 13 + n * 89, 75, 0);
+                              if (!symbols && n > 0 && n < 11) k.hint = "" + "1234567890".charAt(n - 1);
+                          }
+                          for (int n = 0; n < rows[1].length(); n++) add("" + rows[1].charAt(n), 57 + n * 89, 75, 1);
+                          for (int n = 0; n < rows[2].length(); n++) add("" + rows[2].charAt(n), 132 + n * 89, 77, 2);
+                          add("⇧", 13, 105, 2);
                       }
-                      place(Arrays.asList(new Key(symbols ? "abc" : "?123", 1.6f), new Key(",", 1),
-                          new Key(" ", 5), new Key(".", 1), new Key("↵", 1.6f)), y, rh);
-                  }
-
-                  void place(List<Key> line, float y, float rh) {
-                      float total = 0;
-                      for (Key k : line) total += k.w;
-                      float unit = (getWidth() - 6 * d) / total, x = 3 * d;
-                      for (Key k : line) {
-                          k.r.set(x + 2 * d, y + 3 * d, x + k.w * unit - 2 * d, y + rh - 3 * d);
-                          x += k.w * unit;
-                          keys.add(k);
-                      }
+                      add("⌫", 961, 106, 2);
+                      add(symbols || emoji ? "abc" : "?123", 13, 146, 3);
+                      add(",", 173, 92, 3);
+                      add("☺", 279, 92, 3);
+                      add(" ", 385, 414, 3);
+                      add(".", 813, 93, 3);
+                      add("↵", 920, 147, 3);
                   }
 
                   protected void onSizeChanged(int w, int h2, int ow, int oh) { layoutKeys(); }
@@ -158,8 +174,16 @@ jobs:
                           p.setShader(null);
                           p.setColor(Color.WHITE);
                           p.setTextAlign(Paint.Align.CENTER);
-                          p.setTextSize((k.t.length() > 1 ? 15 : 21) * d);
+                          p.setTextSize((k.t.equals("?123") || k.t.equals("abc") ? 40 : 58) * u());
                           c.drawText(label(k), r.centerX(), r.centerY() - (p.ascent() + p.descent()) / 2, p);
+                          if (k.hint != null) {
+                              p.setTextSize(28 * u());
+                              c.drawText(k.hint, r.right - 16 * u(), r.top + 32 * u(), p);
+                          }
+                          if (k.t.equals(" ")) {
+                              p.setTextSize(36 * u());
+                              c.drawText("Türkçe", r.centerX(), r.centerY() + 12 * u(), p);
+                          }
                       }
                   }
 
@@ -168,10 +192,12 @@ jobs:
                       if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
                           int i = e.getActionIndex();
                           h.removeCallbacks(repeat);
-                          for (Key k : keys) if (k.r.contains(e.getX(i), e.getY(i))) { down = k; press(k); break; }
+                          h.removeCallbacks(hold);
+                          for (Key k : keys) if (k.r.contains(e.getX(i), e.getY(i))) { down = k; press(k); if (k.hint != null) h.postDelayed(hold, 350); break; }
                           invalidate();
                       } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_UP) {
                           h.removeCallbacks(repeat);
+                          h.removeCallbacks(hold);
                           down = null;
                           invalidate();
                       }
@@ -182,11 +208,12 @@ jobs:
                       performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                       InputConnection ic = getCurrentInputConnection();
                       if (ic == null) return;
-                      if (k.t.equals("⇧")) { if (!symbols) shift = !shift; }
+                      if (k.t.equals("⇧")) { shift = !shift; }
                       else if (k.t.equals("⌫")) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(repeat, 400); }
-                      else if (k.t.equals("?123") || k.t.equals("abc")) { symbols = !symbols; layoutKeys(); }
+                      else if (k.t.equals("?123") || k.t.equals("abc")) { if (emoji) { emoji = false; symbols = false; } else symbols = !symbols; layoutKeys(); }
+                      else if (k.t.equals("☺")) { emoji = !emoji; symbols = false; layoutKeys(); }
                       else if (k.t.equals("↵")) { if (!sendDefaultEditorAction(true)) sendKeyChar('\n'); }
-                      else { ic.commitText(label(k), 1); shift = false; }
+                      else { ic.commitText(label(k), 1); }
                   }
               }
           }
