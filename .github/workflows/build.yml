@@ -13,6 +13,53 @@ jobs:
           P=app/src/main
           J=$P/java/com/kanka/cam
           mkdir -p $J $P/res/xml
+          base64 -d > app/cam.p12 <<'EOF'
+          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
+          EOF
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -23,7 +70,8 @@ jobs:
           android {
               namespace 'com.kanka.cam'
               compileSdk 35
-              defaultConfig { applicationId 'com.kanka.cam'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0' }
+              defaultConfig { applicationId 'com.kanka.cam'; minSdk 28; targetSdk 35; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 1); versionName '2.0' }
+              signingConfigs { debug { storeFile file('cam.p12'); storePassword 'camklavye'; keyAlias 'cam'; keyPassword 'camklavye'; storeType 'pkcs12' } }
           }
           EOF
           cat > $P/AndroidManifest.xml <<'EOF'
@@ -47,27 +95,75 @@ jobs:
           cat > $J/Main.java <<'EOF'
           package com.kanka.cam;
           import android.app.Activity;
-          import android.content.Intent;
+          import android.content.*;
           import android.os.Bundle;
           import android.provider.Settings;
           import android.view.inputmethod.InputMethodManager;
           import android.widget.*;
+          import java.io.*;
+          import java.util.function.IntConsumer;
           public class Main extends Activity {
+              LinearLayout l;
+              SharedPreferences sp;
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
-                  LinearLayout l = new LinearLayout(this);
+                  sp = getSharedPreferences("ayar", 0);
+                  l = new LinearLayout(this);
                   l.setOrientation(LinearLayout.VERTICAL);
-                  l.setPadding(48, 200, 48, 48);
-                  Button a = new Button(this);
-                  a.setText("1) Klavyeyi etkinleştir");
-                  a.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-                  Button s = new Button(this);
-                  s.setText("2) Cam Klavye'yi seç");
-                  s.setOnClickListener(v -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
+                  l.setPadding(48, 48, 48, 48);
+                  button("1) Klavyeyi etkinleştir", () -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+                  button("2) Cam Klavye'yi seç", () -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
                   EditText e = new EditText(this);
                   e.setHint("Burada dene");
-                  l.addView(a); l.addView(s); l.addView(e);
-                  setContentView(l);
+                  l.addView(e);
+                  button("Arka plana fotoğraf seç", () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*"), 1));
+                  button("Fotoğrafı kaldır", () -> { new File(getFilesDir(), "bg").delete(); changed(); });
+                  slider("Tuş camı (az = şeffaf)", "glass", 30, 100);
+                  slider("Arka plan bulanıklığı", "blur", 40, 100);
+                  slider("Köşe yuvarlaklığı", "round", 45, 100);
+                  slider("Işık rengi", "hue", 205, 360);
+                  slider("Animasyon süresi", "anim", 280, 800);
+                  CheckBox v = new CheckBox(this);
+                  v.setText("Titreşim");
+                  v.setChecked(sp.getBoolean("vib", true));
+                  v.setOnCheckedChangeListener((x, on) -> sp.edit().putBoolean("vib", on).apply());
+                  l.addView(v);
+                  ScrollView sc = new ScrollView(this);
+                  sc.setFitsSystemWindows(true);
+                  sc.addView(l);
+                  setContentView(sc);
+              }
+              void button(String t, Runnable r) {
+                  Button x = new Button(this);
+                  x.setText(t);
+                  x.setOnClickListener(v -> r.run());
+                  l.addView(x);
+              }
+              void slider(String t, String key, int def, int max) {
+                  TextView n = new TextView(this);
+                  n.setText(t);
+                  SeekBar b = new SeekBar(this);
+                  b.setMax(max);
+                  b.setProgress(sp.getInt(key, def));
+                  b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      public void onProgressChanged(SeekBar s, int p, boolean user) { sp.edit().putInt(key, p).apply(); }
+                      public void onStartTrackingTouch(SeekBar s) {}
+                      public void onStopTrackingTouch(SeekBar s) {}
+                  });
+                  l.addView(n);
+                  l.addView(b);
+              }
+              void changed() { Toast.makeText(this, "Tamam, klavyeyi kapatıp aç", Toast.LENGTH_SHORT).show(); }
+              protected void onActivityResult(int q, int res, Intent data) {
+                  if (res != RESULT_OK || data == null) return;
+                  try (InputStream in = getContentResolver().openInputStream(data.getData());
+                       OutputStream out = new FileOutputStream(new File(getFilesDir(), "bg"))) {
+                      byte[] buf = new byte[65536];
+                      for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                      changed();
+                  } catch (IOException ex) {
+                      Toast.makeText(this, "Fotoğraf okunamadı", Toast.LENGTH_SHORT).show();
+                  }
               }
           }
           EOF
@@ -88,7 +184,12 @@ jobs:
                   w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
                   if (android.os.Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
                   w.setNavigationBarColor(0);
-                  return new Board(this);
+                  board = new Board(this);
+                  return board;
+              }
+              Board board;
+              public void onStartInputView(EditorInfo i, boolean restarting) {
+                  if (board != null) { board.load(); board.invalidate(); }
               }
 
               class Key { long hit; float tx, ty; String t, hint; RectF r = new RectF(); Key(String t) { this.t = t; } }
@@ -110,7 +211,58 @@ jobs:
                   final Runnable repeat = new Runnable() {
                       public void run() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(this, 60); }
                   };
-                  Board(Context c) { super(c); }
+                  Board(Context c) { super(c); load(); }
+
+                  Bitmap bg;
+                  int glass, blur, rnd, hue, anim;
+                  boolean vib;
+
+                  void load() {
+                      android.content.SharedPreferences sp = getSharedPreferences("ayar", 0);
+                      glass = sp.getInt("glass", 30);
+                      blur = sp.getInt("blur", 40);
+                      rnd = sp.getInt("round", 45);
+                      hue = sp.getInt("hue", 205);
+                      anim = Math.max(1, sp.getInt("anim", 280));
+                      vib = sp.getBoolean("vib", true);
+                      bg = background();
+                  }
+
+                  Bitmap background() {
+                      int W = 1080, H = 594;
+                      Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+                      Canvas c = new Canvas(out);
+                      Paint q = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                      try {
+                          java.io.File file = new java.io.File(getFilesDir(), "bg");
+                          Bitmap photo = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), (dec, info, src) -> {
+                              dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                              int big = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+                              dec.setTargetSampleSize(Math.max(1, big / 1600));
+                          });
+                          float sc = Math.max((float) W / photo.getWidth(), (float) H / photo.getHeight());
+                          float w = photo.getWidth() * sc, h2 = photo.getHeight() * sc;
+                          c.drawBitmap(photo, null, new RectF((W - w) / 2, (H - h2) / 2, (W + w) / 2, (H + h2) / 2), q);
+                      } catch (java.io.IOException ex) {
+                          c.drawColor(0xff101a3a);
+                          int[] col = {0xffff5f8f, 0xff25c9a0, 0xff7a5cff, 0xffffb43c, 0xff2f8cff};
+                          for (int n = 0; n < col.length; n++) {
+                              float x = n * 270, y = n % 2 == 0 ? 120 : 470;
+                              q.setShader(new RadialGradient(x, y, 360, col[n], col[n] & 0x00ffffff, Shader.TileMode.CLAMP));
+                              c.drawCircle(x, y, 360, q);
+                          }
+                          q.setShader(null);
+                      }
+                      if (blur > 0) {
+                          float k = 1 + blur * 0.2f;
+                          Bitmap small = out;
+                          while (small.getWidth() / 2 >= W / k)
+                              small = Bitmap.createScaledBitmap(small, small.getWidth() / 2, small.getHeight() / 2, true);
+                          small = Bitmap.createScaledBitmap(small, (int) (W / k), (int) (H / k), true);
+                          c.drawBitmap(small, null, new Rect(0, 0, W, H), q);
+                      }
+                      return out;
+                  }
 
                   // olculer 1080 piksel genislige gore
                   float u() { return getWidth() / 1080f; }
@@ -162,13 +314,17 @@ jobs:
                   protected void onDraw(Canvas c) {
                       p.setStyle(Paint.Style.FILL);
                       p.setShader(null);
-                      p.setColor(0x66000000); // arka plan saydamligi: ilk iki hane (00 = tam seffaf)
-                      c.drawRect(0, 0, getWidth(), getHeight(), p);
+                      Rect all = new Rect(0, 0, getWidth(), getHeight());
+                      p.setColor(Color.BLACK);
+                      p.setFilterBitmap(true);
+                      c.drawBitmap(bg, null, all, p);
+                      p.setColor(0x33000000);
+                      c.drawRect(all, p);
                       for (Key k : keys) {
                           RectF r = k.r;
-                          float round = 11 * d;
+                          float round = rnd * 0.56f * u();
                           // animasyon: 0 = yeni basildi, 1 = bitti
-                          float q = Math.min(1, (android.os.SystemClock.uptimeMillis() - k.hit) / 280f);
+                          float q = Math.min(1, (android.os.SystemClock.uptimeMillis() - k.hit) / (float) anim);
                           c.save();
                           if (q < 1) {
                               float sc = 1 - 0.12f * (float) Math.sin(Math.PI * q) * (1 - q * 0.5f);
@@ -176,88 +332,17 @@ jobs:
                               postInvalidateOnAnimation();
                           }
                           boolean on = k == down || (k.t.equals("⇧") && shift);
-                          p.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                              on ? 0xccbfe6ff : 0x55ffffff, on ? 0x887cc4ff : 0x18ffffff, Shader.TileMode.CLAMP));
-                          c.drawRoundRect(r, round, round, p);
-                          if (q < 1) {
-                              Path clip = new Path();
-                              clip.addRoundRect(r, round, round, Path.Direction.CW);
-                              c.save();
-                              c.clipPath(clip);
-                              p.setShader(null);
-                              p.setColor(Color.argb((int) (170 * (1 - q)), 150, 215, 255));
-                              c.drawCircle(k.tx, k.ty, 20 * u() + q * r.width() * 1.2f, p);
-                              c.restore();
-                          }
-                          p.setStyle(Paint.Style.STROKE);
-                          p.setStrokeWidth(d);
-                          p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
-                              new int[]{0xccffffff, 0x22ffffff, 0x77ffffff}, null, Shader.TileMode.CLAMP));
-                          c.drawRoundRect(r, round, round, p);
-                          p.setStyle(Paint.Style.FILL);
+                          // mercek: tusun icinde arka plan buyutulmus gorunur
+                          Path lens = new Path();
+                          lens.addRoundRect(r, round, round, Path.Direction.CW);
+                          c.save();
+                          c.clipPath(lens);
+                          c.scale(1.25f, 1.25f, r.centerX(), r.centerY());
                           p.setShader(null);
-                          p.setColor(Color.WHITE);
-                          p.setTextAlign(Paint.Align.CENTER);
-                          p.setTextSize((k.t.equals("?123") || k.t.equals("abc") ? 40 : 58) * u());
-                          c.drawText(label(k), r.centerX(), r.centerY() - (p.ascent() + p.descent()) / 2, p);
-                          if (k.hint != null) {
-                              p.setTextSize(28 * u());
-                              c.drawText(k.hint, r.right - 16 * u(), r.top + 32 * u(), p);
-                          }
-                          if (k.t.equals(" ")) {
-                              p.setTextSize(36 * u());
-                              c.drawText("Türkçe", r.centerX(), r.centerY() + 12 * u(), p);
-                          }
+                          p.setColor(Color.BLACK);
+                          c.drawBitmap(bg, null, all, p);
                           c.restore();
-                      }
-                  }
-
-                  // bosluga basilirsa en yakin tus secilir
-                  Key nearest(float x, float y) {
-                      Key best = null;
-                      float min = Float.MAX_VALUE;
-                      for (Key k : keys) {
-                          float dx = Math.max(0, Math.max(k.r.left - x, x - k.r.right));
-                          float dy = Math.max(0, Math.max(k.r.top - y, y - k.r.bottom));
-                          if (dx * dx + dy * dy < min) { min = dx * dx + dy * dy; best = k; }
-                      }
-                      return best;
-                  }
-
-                  public boolean onTouchEvent(MotionEvent e) {
-                      int a = e.getActionMasked();
-                      if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
-                          int i = e.getActionIndex();
-                          h.removeCallbacks(repeat);
-                          h.removeCallbacks(hold);
-                          Key k = nearest(e.getX(i), e.getY(i));
-                          if (k != null) { down = k; k.hit = android.os.SystemClock.uptimeMillis(); k.tx = e.getX(i); k.ty = e.getY(i); press(k); if (k.hint != null) h.postDelayed(hold, 350); }
-                          invalidate();
-                      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_UP) {
-                          h.removeCallbacks(repeat);
-                          h.removeCallbacks(hold);
-                          down = null;
-                          invalidate();
-                      }
-                      return true;
-                  }
-
-                  void press(Key k) {
-                      performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                      InputConnection ic = getCurrentInputConnection();
-                      if (ic == null) return;
-                      if (k.t.equals("⇧")) { shift = !shift; }
-                      else if (k.t.equals("⌫")) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(repeat, 400); }
-                      else if (k.t.equals("?123") || k.t.equals("abc")) { if (emoji) { emoji = false; symbols = false; } else symbols = !symbols; layoutKeys(); }
-                      else if (k.t.equals("☺")) { emoji = !emoji; symbols = false; layoutKeys(); }
-                      else if (k.t.equals("↵")) { if (!sendDefaultEditorAction(true)) sendKeyChar('\n'); }
-                      else { ic.commitText(label(k), 1); }
-                  }
-              }
-          }
-          EOF
-      - run: gradle :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CamKlavye
-          path: app/build/outputs/apk/debug/app-debug.apk
+                          int light = Color.HSVToColor(new float[]{hue, 0.45f, 1f});
+                          int a = glass * 2;
+                          p.setColor(Color.BLACK);
+     
