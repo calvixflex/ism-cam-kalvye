@@ -345,4 +345,91 @@ jobs:
                           int light = Color.HSVToColor(new float[]{hue, 0.45f, 1f});
                           int a = glass * 2;
                           p.setColor(Color.BLACK);
-     
+                          p.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                              on ? (light & 0xffffff) | 0xcc000000 : Color.argb(a, 255, 255, 255),
+                              on ? (light & 0xffffff) | 0x77000000 : Color.argb(a / 4, 255, 255, 255), Shader.TileMode.CLAMP));
+                          c.drawRoundRect(r, round, round, p);
+                          if (q < 1) {
+                              Path clip = new Path();
+                              clip.addRoundRect(r, round, round, Path.Direction.CW);
+                              c.save();
+                              c.clipPath(clip);
+                              p.setShader(null);
+                              p.setColor((light & 0xffffff) | ((int) (170 * (1 - q)) << 24));
+                              c.drawCircle(k.tx, k.ty, 20 * u() + q * r.width() * 1.2f, p);
+                              c.restore();
+                          }
+                          p.setStyle(Paint.Style.STROKE);
+                          p.setStrokeWidth(d);
+                          p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
+                              new int[]{0xccffffff, 0x22ffffff, 0x77ffffff}, null, Shader.TileMode.CLAMP));
+                          c.drawRoundRect(r, round, round, p);
+                          p.setStyle(Paint.Style.FILL);
+                          p.setShader(null);
+                          p.setColor(Color.WHITE);
+                          p.setShadowLayer(6 * u(), 0, 2 * u(), 0x99000000);
+                          p.setTextAlign(Paint.Align.CENTER);
+                          p.setTextSize((k.t.equals("?123") || k.t.equals("abc") ? 40 : 58) * u());
+                          c.drawText(label(k), r.centerX(), r.centerY() - (p.ascent() + p.descent()) / 2, p);
+                          if (k.hint != null) {
+                              p.setTextSize(28 * u());
+                              c.drawText(k.hint, r.right - 16 * u(), r.top + 32 * u(), p);
+                          }
+                          if (k.t.equals(" ")) {
+                              p.setTextSize(36 * u());
+                              c.drawText("Türkçe", r.centerX(), r.centerY() + 12 * u(), p);
+                          }
+                          p.clearShadowLayer();
+                          c.restore();
+                      }
+                  }
+
+                  // bosluga basilirsa en yakin tus secilir
+                  Key nearest(float x, float y) {
+                      Key best = null;
+                      float min = Float.MAX_VALUE;
+                      for (Key k : keys) {
+                          float dx = Math.max(0, Math.max(k.r.left - x, x - k.r.right));
+                          float dy = Math.max(0, Math.max(k.r.top - y, y - k.r.bottom));
+                          if (dx * dx + dy * dy < min) { min = dx * dx + dy * dy; best = k; }
+                      }
+                      return best;
+                  }
+
+                  public boolean onTouchEvent(MotionEvent e) {
+                      int a = e.getActionMasked();
+                      if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+                          int i = e.getActionIndex();
+                          h.removeCallbacks(repeat);
+                          h.removeCallbacks(hold);
+                          Key k = nearest(e.getX(i), e.getY(i));
+                          if (k != null) { down = k; k.hit = android.os.SystemClock.uptimeMillis(); k.tx = e.getX(i); k.ty = e.getY(i); press(k); if (k.hint != null) h.postDelayed(hold, 350); }
+                          invalidate();
+                      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_UP) {
+                          h.removeCallbacks(repeat);
+                          h.removeCallbacks(hold);
+                          down = null;
+                          invalidate();
+                      }
+                      return true;
+                  }
+
+                  void press(Key k) {
+                      if (vib) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                      InputConnection ic = getCurrentInputConnection();
+                      if (ic == null) return;
+                      if (k.t.equals("⇧")) { shift = !shift; }
+                      else if (k.t.equals("⌫")) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(repeat, 400); }
+                      else if (k.t.equals("?123") || k.t.equals("abc")) { if (emoji) { emoji = false; symbols = false; } else symbols = !symbols; layoutKeys(); }
+                      else if (k.t.equals("☺")) { emoji = !emoji; symbols = false; layoutKeys(); }
+                      else if (k.t.equals("↵")) { if (!sendDefaultEditorAction(true)) sendKeyChar('\n'); }
+                      else { ic.commitText(label(k), 1); }
+                  }
+              }
+          }
+          EOF
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CamKlavye
+          path: app/build/outputs/apk/debug/app-debug.apk
