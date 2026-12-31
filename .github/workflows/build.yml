@@ -12,7 +12,8 @@ jobs:
         run: |
           P=app/src/main
           J=$P/java/com/kanka/cam
-          mkdir -p $J $P/res/xml
+          mkdir -p $J $P/res/xml $P/assets
+          curl -fsSL https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/tr/tr_50k.txt -o $P/assets/kelime.txt || touch $P/assets/kelime.txt
           base64 -d > app/cam.p12 <<'EOF'
           MIIJ9gIBAzCCCawGCSqGSIb3DQEHAaCCCZ0EggmZMIIJlTCCBAIGCSqGSIb3DQEHBqCCA/MwggPv
           AgEAMIID6AYJKoZIhvcNAQcBMFcGCSqGSIb3DQEFDTBKMCkGCSqGSIb3DQEFDDAcBAh9L58lcQPN
@@ -70,7 +71,7 @@ jobs:
           android {
               namespace 'com.kanka.cam'
               compileSdk 35
-              defaultConfig { applicationId 'com.kanka.cam'; minSdk 28; targetSdk 35; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 1); versionName '2.0' }
+              defaultConfig { applicationId 'com.kanka.cam'; minSdk 28; targetSdk 35; versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger() + 1); versionName '4.0' }
               signingConfigs { debug { storeFile file('cam.p12'); storePassword 'camklavye'; keyAlias 'cam'; keyPassword 'camklavye'; storeType 'pkcs12' } }
           }
           EOF
@@ -94,44 +95,78 @@ jobs:
           echo '<input-method xmlns:android="http://schemas.android.com/apk/res/android"/>' > $P/res/xml/method.xml
           cat > $J/Main.java <<'EOF'
           package com.kanka.cam;
-          import android.app.Activity;
+          import android.app.*;
           import android.content.*;
           import android.os.Bundle;
           import android.provider.Settings;
           import android.view.inputmethod.InputMethodManager;
           import android.widget.*;
           import java.io.*;
-          import java.util.function.IntConsumer;
           public class Main extends Activity {
               LinearLayout l;
               SharedPreferences sp;
-              protected void onCreate(Bundle b) {
-                  super.onCreate(b);
+              protected void onCreate(Bundle b) { super.onCreate(b); build(); }
+              void build() {
                   sp = getSharedPreferences("ayar", 0);
                   l = new LinearLayout(this);
-                  l.setOrientation(LinearLayout.VERTICAL);
-                  l.setPadding(48, 48, 48, 48);
+                  l.setOrientation(1);
+                  l.setPadding(48, 48, 48, 96);
                   button("1) Klavyeyi etkinleştir", () -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
                   button("2) Cam Klavye'yi seç", () -> ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
                   EditText e = new EditText(this);
                   e.setHint("Burada dene");
                   l.addView(e);
+                  title("Temalar (renkli zemin için fotoğrafı kaldır)");
+                  String[] t = {"Kristal", "Gece", "Gün batımı", "Orman", "Okyanus", "Pembe"};
+                  int[][] v = {{30, 40, 45, 205}, {15, 60, 35, 250}, {30, 50, 60, 20}, {30, 40, 40, 130}, {25, 55, 70, 195}, {40, 45, 90, 325}};
+                  for (int i = 0; i < t.length; i++) {
+                      int n = i;
+                      button(t[i], () -> {
+                          sp.edit().putInt("tema", n).putInt("glass", v[n][0]).putInt("blur", v[n][1]).putInt("round", v[n][2]).putInt("hue", v[n][3]).apply();
+                          build();
+                      });
+                  }
                   button("Arka plana fotoğraf seç", () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*"), 1));
-                  button("Fotoğrafı kaldır", () -> { new File(getFilesDir(), "bg").delete(); changed(); });
-                  slider("Tuş camı (az = şeffaf)", "glass", 30, 100);
-                  slider("Arka plan bulanıklığı", "blur", 40, 100);
+                  button("Fotoğrafı kaldır", () -> new File(getFilesDir(), "bg").delete());
+                  title("Görünüm");
+                  slider("Klavye boyu", "boy", 40, 80);
+                  slider("Tuş camı", "glass", 30, 100);
+                  slider("Cam buzu (tuş içi bulanıklık)", "buz", 50, 100);
+                  slider("Bulanıklık", "blur", 40, 100);
                   slider("Köşe yuvarlaklığı", "round", 45, 100);
                   slider("Işık rengi", "hue", 205, 360);
                   slider("Animasyon süresi", "anim", 280, 800);
-                  CheckBox v = new CheckBox(this);
-                  v.setText("Titreşim");
-                  v.setChecked(sp.getBoolean("vib", true));
-                  v.setOnCheckedChangeListener((x, on) -> sp.edit().putBoolean("vib", on).apply());
-                  l.addView(v);
+                  title("Özellikler");
+                  String[][] c = {{"oneri", "Kelime önerisi"}, {"duzelt", "Yazım hatası düzeltme"}, {"liste", "Büyük kelime listesi"},
+                      {"imlec", "Boşlukta kaydırıp imleç"}, {"pano", "Pano (7 gün saklar)"}, {"arac", "Üst araç çubuğu"}, {"sayi", "Sayı satırı"},
+                      {"balon", "Harf balonu"}, {"acilis", "Açılış animasyonu"}, {"ses", "Tuş sesi"}, {"vib", "Titreşim"},
+                      {"oto", "Otomatik gece/gündüz teması"}};
+                  for (String[] x : c) {
+                      Switch w = new Switch(this);
+                      w.setText(x[1]);
+                      w.setPadding(0, 20, 0, 20);
+                      w.setChecked(sp.getBoolean(x[0], !x[0].equals("ses") && !x[0].equals("sayi")));
+                      w.setOnCheckedChangeListener((q, on) -> sp.edit().putBoolean(x[0], on).apply());
+                      l.addView(w);
+                  }
+                  title("Temizlik");
+                  button("Ayarları sıfırla", () -> ask("Tüm ayarlar ilk haline dönsün mü?", () -> { sp.edit().clear().apply(); build(); }));
+                  button("Öğrenilen kelimeleri sil", () -> ask("Kelimeler silinsin mi?", () -> { getSharedPreferences("kelime", 0).edit().clear().apply(); getSharedPreferences("ikili", 0).edit().clear().apply(); }));
+                  button("Panoyu temizle", () -> ask("Pano silinsin mi?", () -> getSharedPreferences("panom", 0).edit().clear().apply()));
                   ScrollView sc = new ScrollView(this);
                   sc.setFitsSystemWindows(true);
                   sc.addView(l);
                   setContentView(sc);
+              }
+              void ask(String q, Runnable r) {
+                  new AlertDialog.Builder(this).setMessage(q).setPositiveButton("Evet", (d, w) -> r.run()).setNegativeButton("Hayır", null).show();
+              }
+              void title(String t) {
+                  TextView n = new TextView(this);
+                  n.setText(t);
+                  n.setTextSize(18);
+                  n.setPadding(0, 40, 0, 10);
+                  l.addView(n);
               }
               void button(String t, Runnable r) {
                   Button x = new Button(this);
@@ -146,110 +181,256 @@ jobs:
                   b.setMax(max);
                   b.setProgress(sp.getInt(key, def));
                   b.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                      public void onProgressChanged(SeekBar s, int p, boolean user) { sp.edit().putInt(key, p).apply(); }
+                      public void onProgressChanged(SeekBar s, int p, boolean u) { if (u) sp.edit().putInt(key, p).apply(); }
                       public void onStartTrackingTouch(SeekBar s) {}
                       public void onStopTrackingTouch(SeekBar s) {}
                   });
                   l.addView(n);
                   l.addView(b);
               }
-              void changed() { Toast.makeText(this, "Tamam, klavyeyi kapatıp aç", Toast.LENGTH_SHORT).show(); }
               protected void onActivityResult(int q, int res, Intent data) {
                   if (res != RESULT_OK || data == null) return;
                   try (InputStream in = getContentResolver().openInputStream(data.getData());
                        OutputStream out = new FileOutputStream(new File(getFilesDir(), "bg"))) {
                       byte[] buf = new byte[65536];
                       for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                      changed();
                   } catch (IOException ex) {
-                      Toast.makeText(this, "Fotoğraf okunamadı", Toast.LENGTH_SHORT).show();
+                      Toast.makeText(this, "Fotoğraf okunamadı", 0).show();
                   }
               }
           }
           EOF
           cat > $J/Keys.java <<'EOF'
           package com.kanka.cam;
-          import android.content.Context;
+          import android.content.*;
           import android.graphics.*;
           import android.inputmethodservice.InputMethodService;
-          import android.os.Handler;
-          import android.os.Looper;
+          import android.media.AudioManager;
+          import android.os.*;
           import android.view.*;
           import android.view.inputmethod.*;
           import java.util.*;
+          import java.io.*;
           public class Keys extends InputMethodService {
               boolean shift;
+              Board board;
+              final Locale tr = new Locale("tr", "TR");
+              final Map<String, Integer> dict = new LinkedHashMap<>(), learned = new HashMap<>();
+              final ClipboardManager.OnPrimaryClipChangedListener clip = this::saveClip;
+
+              public void onCreate() {
+                  super.onCreate();
+                  ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).addPrimaryClipChangedListener(clip);
+              }
+              public void onDestroy() {
+                  ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).removePrimaryClipChangedListener(clip);
+                  super.onDestroy();
+              }
+              SharedPreferences pano() {
+                  SharedPreferences p = getSharedPreferences("panom", 0);
+                  long old = System.currentTimeMillis() - 7L * 24 * 3600 * 1000;
+                  for (Map.Entry<String, ?> x : p.getAll().entrySet())
+                      if ((Long) x.getValue() < old) p.edit().remove(x.getKey()).apply();
+                  return p;
+              }
+              void saveClip() {
+                  if (!getSharedPreferences("ayar", 0).getBoolean("pano", true)) return;
+                  ClipData d = ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).getPrimaryClip();
+                  if (d == null || d.getItemCount() == 0) return;
+                  PersistableBundle b = d.getDescription().getExtras();
+                  if (b != null && b.getBoolean("android.content.extra.IS_SENSITIVE")) return;
+                  CharSequence t = d.getItemAt(0).getText();
+                  if (t != null && t.length() > 0 && t.length() < 2000)
+                      pano().edit().putLong(t.toString(), System.currentTimeMillis()).apply();
+              }
               public View onCreateInputView() {
                   Window w = getWindow().getWindow();
                   w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-                  if (android.os.Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
                   w.setNavigationBarColor(0);
+                  if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+                  
                   board = new Board(this);
                   return board;
               }
-              Board board;
-              public void onStartInputView(EditorInfo i, boolean restarting) {
-                  if (board != null) { board.load(); board.invalidate(); }
+              public void onWindowShown() {
+                  super.onWindowShown();
+                  if (board != null) { board.openAt = SystemClock.uptimeMillis(); board.invalidate(); }
+              }
+              public void onStartInputView(EditorInfo i, boolean r) {
+                  if (board != null) board.start();
+              }
+              public void onUpdateSelection(int a, int b, int c, int d, int e, int f) {
+                  super.onUpdateSelection(a, b, c, d, e, f);
+                  if (board != null) board.suggest();
               }
 
-              class Key { long hit; float tx, ty; String t, hint; RectF r = new RectF(); Key(String t) { this.t = t; } }
+              class Key { String t, hint; long hit; float tx, ty; RectF r = new RectF(); Key(String t) { this.t = t; } }
 
               class Board extends View {
-                  final Locale tr = new Locale("tr", "TR");
-                  final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  final float d = getResources().getDisplayMetrics().density;
+                  final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                   final Handler h = new Handler(Looper.getMainLooper());
                   final List<Key> keys = new ArrayList<>();
-                  boolean symbols, emoji;
+                  // emoji arama sozlugu: anahtar kelime -> emoji listesi
+                  {
+                      String[] kv = {
+                          "kalp ❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💯",
+                          "gulmek 😂 🤣 😆 😁 😄",
+                          "gulumse 🙂 😊 😀",
+                          "agla 😭 😢 🥺",
+                          "ask 😍 🥰 😘 💕 ❤️",
+                          "sinir 😡 🤬 😤",
+                          "sasir 😱 🤯 😲",
+                          "uyku 😴 🥱 🛌",
+                          "ates 🔥",
+                          "yildiz ⭐ ✨ 🌟",
+                          "tamam 👍 ✅ 👌",
+                          "hayir 👎 ❌",
+                          "el 👋 🤝 🙏 ✌️ 🤞 👊 ✊ 🤙",
+                          "alkis 👏",
+                          "dusun 🤔",
+                          "parti 🎉 🎊 🎂 🎁",
+                          "kutlama 🎉 🥳",
+                          "top 📷 ⚽ 🏀",
+                          "futbol ⚽",
+                          "basketbol 🏀",
+                          "oyun 🎮",
+                          "araba 🚗 🏍️",
+                          "ucak ✈️",
+                          "ev 🏠",
+                          "telefon 📱",
+                          "bilgisayar 💻",
+                          "para 💰 💸",
+                          "saat ⏰",
+                          "gunes ☀️",
+                          "ay 🌙",
+                          "yagmur 🌧️",
+                          "kar ❄️",
+                          "gul 🌹",
+                          "turkiye 🇹🇷",
+                          "kopek 🐶 🐺",
+                          "kedi 🐱",
+                          "aslan 🦁",
+                          "kus 🦅 🐝 🦋",
+                          "balik 🐬 🦈",
+                          "yemek 🍔 🍕 🍝 🍣",
+                          "pizza 🍕",
+                          "burger 🍔",
+                          "kahve ☕",
+                          "cay 🍵",
+                          "tatli 🍦 🍩 🍫",
+                          "taç 👑",
+                          "sey 💀 👻 🤡 😈 👽 🤖 💩 🗿"
+                      };
+                      Map<String, String> em = new LinkedHashMap<>();
+                      for (String line : kv) {
+                          int i = line.indexOf(' ');
+                          em.put(line.substring(0, i), line.substring(i + 1));
+                      }
+                      ekeys = em.keySet().toArray(new String[0]);
+                      evals = em.values().toArray(new String[0]);
+                  }
+                  final String[] base = ("bir bu ne ve da de için çok ben sen o biz siz onlar var yok evet hayır tamam ama gibi daha sonra şimdi kadar mi mı mu mü değil olur oldu olsun olabilir iyi güzel kötü nasıl neden niye nerede nereye nerden hangi kim kaç şey şu bunu bunun buna burada orada şurada böyle öyle şöyle hem her hiç bile sadece yine gene artık henüz hala bence sence galiba belki zaten aslında gerçekten kesin tabii elbette merhaba selam günaydın iyiyim nasılsın naber teşekkürler sağol eyvallah görüşürüz hoşçakal kanka aga abi abla kardeşim hocam canım lütfen pardon özür dilerim yap yapıyorum yaptım yapacağım yapalım yapar yapamaz gel geliyorum geldim gelecek gelsene git gidiyorum gittim gidelim al aldım alırım ver verdim bak bakıyorum baktım gör gördüm söyle söyledim dedim dedi diyor istiyorum istiyor isterim biliyorum bilmiyorum anladım anlamadım seviyorum sevdim bekle bekliyorum yazdım yazıyorum attım atıyorum at oynuyorum oyun okul ders sınav iş ev araba telefon bilgisayar video fotoğraf resim mesaj klavye uygulama internet para yemek su çay kahve uyku gece sabah akşam gün bugün yarın dün hafta ay yıl zaman saat dakika biraz birazdan hemen yeni eski büyük küçük az fazla herkes kimse bazı bütün tüm başka aynı önce içinde dışında üzerinde altında yanında beraber birlikte çünkü eğer yoksa veya ya işte hadi haydi valla vallahi inşallah maşallah").split(" ");
+                  final String[] emo = {
+                      "😂 🤣 😊 😍 🥰 😘 😎 🤔 😅 😭 😡 🥺 😴 🤯 😱 🙄 😏 😉 😀 😄 😁 😆 🙂 🙃 😋 😜 🤪 🤗 🤭 🤫 😐 😬 😔 😢 🥳 🫡",
+                      "👍 👎 👏 🙏 💪 🤝 👀 👋 🤙 👌 ✌️ 🤞 🤟 🤘 👊 ✊ 🫶 👉 👈 👆 👇 ☝️ 🙌 🤲 💅 🧠 👑 💀 👻 🤡 😈 👽 🤖 💩 🗿 🫵",
+                      "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💯 🔥 ✨ ⭐ 🎉 🎁 🎂 🎵 ⚽ 🏀 🎮 🚗 🏍️ ✈️ 🏠 📱 💻 💰 💸 ⏰ ☀️ 🌙 🌧️ ❄️ 🌹 🇹🇷",
+                      "🐶 🐱 🦁 🐺 🦊 🐻 🐼 🐸 🐵 🐔 🦅 🐝 🦋 🐢 🐍 🐬 🦈 🐴 🍎 🍌 🍉 🍓 🍔 🍟 🍕 🌭 🥙 🍝 🍜 🍣 🍦 🍩 🍫 ☕ 🍵 🥤"};
+                  boolean suggestOn, fix, big, cursor, panoOn, tools, numbers, balloon, opening, sound, vib, autoTheme;
+                  int glass, blur, rnd, hue, anim, boy, tema, mode, cat;
+                  // kaydirarak yazma (swipe)
+                  StringBuilder swipePath; Key swipeLast; boolean swiping;
+                  // emoji arama
+                  boolean emojiSearching; String emojiQuery = ""; List<String> etips = new ArrayList<>();
+                  final String[] ekeys, evals;
+                  float space, startX, total;
+                  boolean spaceHeld, moved;
+                  int spaceId;
+                  long spaceAt;
                   Key down;
+                  long openAt;
+                  Bitmap bg;
+                  List<String> tips = new ArrayList<>();
+                  String undoFrom, undoTo;
+
+                  final Runnable repeat = new Runnable() {
+                      public void run() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(this, 60); }
+                  };
                   final Runnable hold = () -> {
                       InputConnection ic = getCurrentInputConnection();
                       if (ic == null || down == null) return;
                       ic.deleteSurroundingText(1, 0);
                       ic.commitText(down.hint, 1);
                   };
-                  final Runnable repeat = new Runnable() {
-                      public void run() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(this, 60); }
-                  };
                   Board(Context c) { super(c); load(); }
 
-                  Bitmap bg;
-                  int glass, blur, rnd, hue, anim;
-                  boolean vib;
+                  // yatay ekranda klavye devasa buyumesin diye genislik sinirlanir
+                  float capPx() { return Math.min(getWidth(), 460 * getResources().getDisplayMetrics().density); }
+                  float u() { return capPx() / 1080f; }
+                  float scale() { return (60 + boy) / 100f; }
 
                   void load() {
-                      android.content.SharedPreferences sp = getSharedPreferences("ayar", 0);
-                      glass = sp.getInt("glass", 30);
-                      blur = sp.getInt("blur", 40);
-                      rnd = sp.getInt("round", 45);
-                      hue = sp.getInt("hue", 205);
-                      anim = Math.max(1, sp.getInt("anim", 280));
-                      vib = sp.getBoolean("vib", true);
+                      SharedPreferences s = getSharedPreferences("ayar", 0);
+                      suggestOn = s.getBoolean("oneri", true); fix = s.getBoolean("duzelt", true); big = s.getBoolean("liste", true);
+                      cursor = s.getBoolean("imlec", true); panoOn = s.getBoolean("pano", true); tools = s.getBoolean("arac", true);
+                      numbers = s.getBoolean("sayi", false); balloon = s.getBoolean("balon", true); opening = s.getBoolean("acilis", true);
+                      sound = s.getBoolean("ses", false); vib = s.getBoolean("vib", true); autoTheme = s.getBoolean("oto", true);
+                      glass = s.getInt("glass", 30); blur = s.getInt("blur", 40); rnd = s.getInt("round", 45);
+                      hue = s.getInt("hue", 205); anim = Math.max(1, s.getInt("anim", 280)); boy = s.getInt("boy", 40); tema = s.getInt("tema", 0);
+                      learned.clear();
+                      for (Map.Entry<String, ?> x : getSharedPreferences("kelime", 0).getAll().entrySet())
+                          learned.put(x.getKey(), (Integer) x.getValue());
+                      dict.clear();
+                      for (String w : base) dict.put(w, dict.size());
+                      if (big) try (BufferedReader in = new BufferedReader(new InputStreamReader(getAssets().open("kelime.txt"), "UTF-8"))) {
+                          for (String line; (line = in.readLine()) != null; ) {
+                              String w = line.split(" ")[0];
+                              if (!dict.containsKey(w)) dict.put(w, dict.size());
+                          }
+                      } catch (IOException ex) { }
                       bg = background();
+                      ice = smooth(bg, 2 + s.getInt("buz", 50) * 0.3f);
                   }
 
+                  void start() {
+                      load();
+                      mode = 0;
+                      
+                      requestLayout();
+                      layoutKeys();
+                      suggest();
+                  }
+
+                  // kademeli kucult-buyut: yumusak bulaniklik
+                  Bitmap smooth(Bitmap src, float k) {
+                      int w = src.getWidth(), h2 = src.getHeight();
+                      Bitmap b = src;
+                      while (b.getWidth() / 2 >= w / k) b = Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true);
+                      b = Bitmap.createScaledBitmap(b, (int) (w / k), (int) (h2 / k), true);
+                      while (b.getWidth() * 2 < w) b = Bitmap.createScaledBitmap(b, b.getWidth() * 2, b.getHeight() * 2, true);
+                      return Bitmap.createScaledBitmap(b, w, h2, true);
+                  }
+                  
                   Bitmap background() {
-                      int W = 1080, H = 594;
+                      int W = 1080, H = 1100;
                       Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
                       Canvas c = new Canvas(out);
                       Paint q = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                       try {
-                          java.io.File file = new java.io.File(getFilesDir(), "bg");
-                          Bitmap photo = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), (dec, info, src) -> {
+                          Bitmap photo = ImageDecoder.decodeBitmap(ImageDecoder.createSource(new File(getFilesDir(), "bg")), (dec, info, src) -> {
                               dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                              int big = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
-                              dec.setTargetSampleSize(Math.max(1, big / 1600));
+                              dec.setTargetSampleSize(Math.max(1, Math.max(info.getSize().getWidth(), info.getSize().getHeight()) / 1600));
                           });
                           float sc = Math.max((float) W / photo.getWidth(), (float) H / photo.getHeight());
-                          float w = photo.getWidth() * sc, h2 = photo.getHeight() * sc;
-                          c.drawBitmap(photo, null, new RectF((W - w) / 2, (H - h2) / 2, (W + w) / 2, (H + h2) / 2), q);
-                      } catch (java.io.IOException ex) {
-                          c.drawColor(0xff101a3a);
-                          int[] col = {0xffff5f8f, 0xff25c9a0, 0xff7a5cff, 0xffffb43c, 0xff2f8cff};
-                          for (int n = 0; n < col.length; n++) {
-                              float x = n * 270, y = n % 2 == 0 ? 120 : 470;
-                              q.setShader(new RadialGradient(x, y, 360, col[n], col[n] & 0x00ffffff, Shader.TileMode.CLAMP));
-                              c.drawCircle(x, y, 360, q);
+                          float w = photo.getWidth() * sc, ph = photo.getHeight() * sc;
+                          c.drawBitmap(photo, null, new RectF((W - w) / 2, (H - ph) / 2, (W + w) / 2, (H + ph) / 2), q);
+                      } catch (IOException ex) {
+                          c.drawColor(0xff0c1230);
+                          float[] first = {340, 230, 10, 100, 190, 310};
+                          for (int n = 0; n < 6; n++) {
+                              int col = Color.HSVToColor(new float[]{(first[tema] + n * (tema == 0 ? 67 : 14)) % 360, 0.7f, tema == 1 ? 0.45f : 0.95f});
+                              float x = n * 216, y = n % 2 == 0 ? 220 : 800;
+                              q.setShader(new RadialGradient(x, y, 460, col, col & 0x00ffffff, Shader.TileMode.CLAMP));
+                              c.drawCircle(x, y, 460, q);
                           }
                           q.setShader(null);
                       }
@@ -264,127 +445,489 @@ jobs:
                       return out;
                   }
 
-                  // olculer 1080 piksel genislige gore
-                  float u() { return getWidth() / 1080f; }
+                  boolean menu, predicted;
+                  Bitmap ice;
+                  float top() { return tools || suggestOn ? 146 : 30; }
+          boolean words() { return suggestOn && !menu && !tips.isEmpty() && (!tools || predicted || word().length() > 0); }
 
                   protected void onMeasure(int w, int hs) {
-                      int width = MeasureSpec.getSize(w);
-                      setMeasuredDimension(width, width * 594 / 1080);
+                      int width = MeasureSpec.getSize(w), nav = 0;
+                      WindowInsets in = getRootWindowInsets();
+                      
+                      total = top() + (numbers ? 5 : 4) * 140.5f * scale();
+                      float eff = Math.min(width, 460 * getResources().getDisplayMetrics().density);
+                      setMeasuredDimension(width, (int) (total * eff / 1080f) + nav);
                   }
+                  public WindowInsets onApplyWindowInsets(WindowInsets in) { requestLayout(); return in; }
+                  protected void onSizeChanged(int w, int ht, int ow, int oh) { layoutKeys(); }
 
-                  Key add(String t, float x, float w, int row) {
+                  Key add(String t, float x, float w, float row) {
                       Key k = new Key(t);
-                      float y = 30 + row * 140.5f;
-                      k.r.set(x * u(), y * u(), (x + w) * u(), (y + 112) * u());
+                      float y = top() + row * 140.5f * scale();
+                      k.r.set(x * u(), y * u(), (x + w) * u(), (y + 112 * scale()) * u());
                       keys.add(k);
                       return k;
                   }
 
                   void layoutKeys() {
                       keys.clear();
-                      if (emoji) {
-                          String[] e = ("😂 🤣 😊 😍 🥰 😘 😎 🤔 😅 😭 😡 🥺 😴 🤯 😱 🙄 😏 😉 "
-                              + "👍 👎 👏 🙏 💪 🤝 👀 🔥 ❤️ 💔 💯 🎉 ✨ 😈 💀 🤡 🫡 🥳").split(" ");
-                          for (int n = 0; n < e.length && n < 26; n++) add(e[n], 9 + (n % 9) * 118, 118, n / 9);
-                      } else {
-                          String[] rows = symbols
-                              ? new String[]{"1234567890-=", "@#₺_&+()/*\"", "':;!?%[]<"}
-                              : new String[]{"qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"};
-                          for (int n = 0; n < rows[0].length(); n++) {
-                              Key k = add("" + rows[0].charAt(n), 13 + n * 89, 75, 0);
-                              if (!symbols && n > 0 && n < 11) k.hint = "" + "1234567890".charAt(n - 1);
+                      down = null;
+                      int off = numbers ? 1 : 0;
+                      if (mode == 2) {
+                          String[] e = emo[cat].split(" ");
+                          float rows = 3 + off;
+                          for (int n = 0; n < e.length; n++) add(e[n], 9 + (n % 9) * 118, 118, (n / 9) * rows / 4);
+                          add("abc", 13, 180, rows);
+                          if (emojiSearching) {
+                              String[] r0 = "qwertyuıopğü".split(""), r1 = "asdfghjklşi".split(""), r2 = "zxcvbnmöç".split("");
+                              for (int n = 0; n < r0.length; n++) add(r0[n], 13 + n * 89, 75, 0);
+                              for (int n = 0; n < r1.length; n++) add(r1[n], 57 + n * 89, 75, 1);
+                              for (int n = 0; n < r2.length; n++) add(r2[n], 132 + n * 89, 77, 2);
+                              add("⌫", 961, 106, 2);
+                              add("abc", 13, 146, 3);
+                              add(" ", 173, 625, 3);
+                              add("✓", 813, 254, 3);
+                              return;
                           }
-                          for (int n = 0; n < rows[1].length(); n++) add("" + rows[1].charAt(n), 57 + n * 89, 75, 1);
-                          for (int n = 0; n < rows[2].length(); n++) add("" + rows[2].charAt(n), 132 + n * 89, 77, 2);
-                          add("⇧", 13, 105, 2);
+                          String[] icon = {"😀", "👍", "❤️", "🐶"};
+                          for (int n = 0; n < 4; n++) add(icon[n], 215 + n * 175, 160, rows).hint = "" + n;
+                          add("🔍", 648, 175, rows).hint = "s";
+                          add("⌫", 930, 137, rows);
+                          return;
                       }
-                      add("⌫", 961, 106, 2);
-                      add(symbols || emoji ? "abc" : "?123", 13, 146, 3);
-                      add(",", 173, 92, 3);
-                      add("☺", 279, 92, 3);
-                      add(" ", 385, 414, 3);
-                      add(".", 813, 93, 3);
-                      add("↵", 920, 147, 3);
+                      if (mode == 3) {
+                          Map<String, ?> all = pano().getAll();
+                          List<String> list = new ArrayList<>(all.keySet());
+                          list.sort((a, b) -> Long.compare((Long) all.get(b), (Long) all.get(a)));
+                          for (int n = 0; n < Math.min(list.size(), 3 + off); n++) add(list.get(n), 13, 1054, n).hint = "p";
+                          add("abc", 13, 180, 3 + off);
+                          add("⌫", 930, 137, 3 + off);
+                          return;
+                      }
+                      if (numbers) for (int n = 0; n < 10; n++) add("" + "1234567890".charAt(n), 13 + n * 106.8f, 94, 0);
+                      String[] rows = mode == 1 ? new String[]{"1234567890-=", "@#₺_&+()/*\"", "':;!?%[]<"}
+                          : new String[]{"qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"};
+                      for (int n = 0; n < rows[0].length(); n++) {
+                          Key k = add("" + rows[0].charAt(n), 13 + n * 89, 75, off);
+                          if (mode == 0 && !numbers && n > 0 && n < 11) k.hint = "" + "1234567890".charAt(n - 1);
+                      }
+                      for (int n = 0; n < rows[1].length(); n++) add("" + rows[1].charAt(n), 57 + n * 89, 75, 1 + off);
+                      for (int n = 0; n < rows[2].length(); n++) add("" + rows[2].charAt(n), 132 + n * 89, 77, 2 + off);
+                      if (mode == 0) {
+                          add("⇧", 13, 105, 2 + off);
+                          Map<String, String> alt = new HashMap<>();
+                          alt.put("a", "â"); alt.put("u", "û"); alt.put("i", "î"); alt.put("e", "ê");
+                          for (Key k : keys) if (alt.containsKey(k.t)) k.hint = alt.get(k.t);
+                      }
+                      add("⌫", 961, 106, 2 + off);
+                      add(mode == 1 ? "abc" : "?123", 13, 146, 3 + off);
+                      add(",", 173, 92, 3 + off).hint = ";";
+                      add("☺", 279, 92, 3 + off);
+                      add(" ", 385, 414, 3 + off);
+                      add(".", 813, 93, 3 + off).hint = ":";
+                      add("↵", 920, 147, 3 + off);
                   }
 
-                  protected void onSizeChanged(int w, int h2, int ow, int oh) { layoutKeys(); }
+                  boolean secret() {
+                      EditorInfo i = getCurrentInputEditorInfo();
+                      if (i == null) return true;
+                      int cls = i.inputType & 0xf, var = i.inputType & 0xff0;
+                      return (cls == 1 && (var == 0x80 || var == 0x90 || var == 0xe0)) || (cls == 2 && var == 0x10)
+                          || (i.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
+                  }
 
-                  String label(Key k) { return shift && !symbols && k.t.length() == 1 ? k.t.toUpperCase(tr) : k.t; }
+                  String word() {
+                      InputConnection ic = getCurrentInputConnection();
+                      CharSequence t = ic == null ? null : ic.getTextBeforeCursor(40, 0);
+                      if (t == null) return "";
+                      int n = t.length();
+                      while (n > 0 && Character.isLetter(t.charAt(n - 1))) n--;
+                      return t.subSequence(n, t.length()).toString();
+                  }
+
+                  // imlecteki kelimeden onceki kelime
+                  String prev() {
+                      InputConnection ic = getCurrentInputConnection();
+                      CharSequence t = ic == null ? null : ic.getTextBeforeCursor(80, 0);
+                      if (t == null) return "";
+                      int n = t.length();
+                      while (n > 0 && Character.isLetter(t.charAt(n - 1))) n--;
+                      int gap = n;
+                      while (n > 0 && t.charAt(n - 1) == ' ') n--;
+                      if (gap == n) return "";
+                      int end = n;
+                      while (n > 0 && Character.isLetter(t.charAt(n - 1))) n--;
+                      return t.subSequence(n, end).toString().toLowerCase(tr);
+                  }
+                  
+                  void pair(String a, String b) {
+                      if (a.isEmpty() || b.isEmpty() || secret()) return;
+                      SharedPreferences s = getSharedPreferences("ikili", 0);
+                      s.edit().putInt(a + " " + b, s.getInt(a + " " + b, 0) + 1).apply();
+                  }
+                  
+                  // once senin yazdiklarin, sonra hazir ikililer
+                  List<String> next(String a) {
+                      List<String> out = new ArrayList<>();
+                      if (a.isEmpty()) return out;
+                      Map<String, ?> all = getSharedPreferences("ikili", 0).getAll();
+                      List<String> mine = new ArrayList<>();
+                      for (String k : all.keySet()) if (k.startsWith(a + " ")) mine.add(k);
+                      mine.sort((x, y) -> (Integer) all.get(y) - (Integer) all.get(x));
+                      for (String k : mine) out.add(k.substring(a.length() + 1));
+                      String seed = "iyi misin akşamlar geceler;bir şey de tane;ne yapıyorsun zaman oldu;çok güzel iyi teşekkürler;nasıl yani olur gidiyor;bu arada ne gün;ben de bir şimdi;sen de ne nasılsın;var mı ya;yok mu ya artık;tamam mı kanka;teşekkür ederim;özür dilerim;günaydın kanka;yarın görüşürüz";
+                      for (String group : seed.split(";")) {
+                          String[] w = group.split(" ");
+                          if (w[0].equals(a)) for (int n = 1; n < w.length; n++) if (!out.contains(w[n])) out.add(w[n]);
+                      }
+                      return out;
+                  }
+                  
+                  void suggest() {
+                      tips = new ArrayList<>();
+                      predicted = false;
+                      if (suggestOn && !secret()) {
+                          String pre = word().toLowerCase(tr);
+                          for (String w : next(prev()))
+                              if (tips.size() < 3 && w.startsWith(pre) && !w.equals(pre)) tips.add(w);
+                          predicted = !tips.isEmpty();
+                          List<String> mine = new ArrayList<>(learned.keySet());
+                          mine.sort((x, y) -> learned.get(y) - learned.get(x));
+                          for (Iterable<String> src : Arrays.<Iterable<String>>asList(mine, dict.keySet()))
+                              for (String w : src) {
+                                  if (tips.size() == 3) break;
+                                  if (w.startsWith(pre) && !w.equals(pre) && !tips.contains(w)) tips.add(w);
+                              }
+                      }
+                      invalidate();
+                  }
+
+                  void learn(String w) {
+                      if (w.length() < 2 || secret()) return;
+                      int n = learned.getOrDefault(w, 0) + 1;
+                      learned.put(w, n);
+                      getSharedPreferences("kelime", 0).edit().putInt(w, n).apply();
+                  }
+
+                  // bir harflik hata: eksik, fazla, yanlis ya da yer degistirmis
+                  String correct(String w) {
+                      if (w.length() < 3 || dict.containsKey(w) || learned.getOrDefault(w, 0) > 1) return null;
+                      String abc = "abcçdefgğhıijklmnoöprsştuüvyzqwx", best = null;
+                      int rank = Integer.MAX_VALUE;
+                      List<String> c = new ArrayList<>();
+                      for (int i = 0; i <= w.length(); i++) {
+                          String a = w.substring(0, i), b = w.substring(i);
+                          for (char x : abc.toCharArray()) {
+                              c.add(a + x + b);
+                              if (b.length() > 0) c.add(a + x + b.substring(1));
+                          }
+                          if (b.length() > 0) c.add(a + b.substring(1));
+                          if (b.length() > 1) c.add(a + b.charAt(1) + b.charAt(0) + b.substring(2));
+                      }
+                      for (String x : c) {
+                          Integer r = dict.get(x);
+                          if (r != null && r < rank) { rank = r; best = x; }
+                      }
+                      return best;
+                  }
+
+                  String cased(String w, String like) {
+                      if (shift) return w.toUpperCase(tr);
+                      if (like.length() > 0 && Character.isUpperCase(like.charAt(0))) return w.substring(0, 1).toUpperCase(tr) + w.substring(1);
+                      return w;
+                  }
+
+                  // kelime bitti: duzelt ve ogren
+                  void finish(String after) {
+                      InputConnection ic = getCurrentInputConnection();
+                      if (ic == null) return;
+                      String w = word(), low = w.toLowerCase(tr);
+                      String good = fix && !secret() ? correct(low) : null;
+                      pair(prev(), good != null ? good : low);
+                      undoFrom = null;
+                      if (good != null) {
+                          String out = cased(good, w);
+                          ic.deleteSurroundingText(w.length(), 0);
+                          ic.commitText(out, 1);
+                          undoFrom = out + after;
+                          undoTo = w;
+                      } else learn(low);
+                      if (after.length() > 0) ic.commitText(after, 1);
+                  }
+
+                  void text(Canvas c, String t, float x, float y, float size) {
+                      p.setShader(null);
+                      p.setColor(Color.WHITE);
+                      p.setTextAlign(Paint.Align.CENTER);
+                      p.setTextSize(size * u());
+                      p.setShadowLayer(6 * u(), 0, 2 * u(), 0xcc000000);
+                      c.drawText(t, x, y - (p.ascent() + p.descent()) / 2, p);
+                      p.clearShadowLayer();
+                  }
+
+                  // duz beyaz simgeler: 0 pano, 1 emoji, 2 ayar, 3 klavye, 4 kapat, 5 izgara
+                  void icon(Canvas c, int type, float x, float y) {
+                      c.save();
+                      c.translate(x, y);
+                      c.scale(u(), u());
+                      p.setShader(null);
+                      p.setColor(Color.WHITE);
+                      p.setStyle(Paint.Style.STROKE);
+                      p.setStrokeWidth(5);
+                      p.setStrokeCap(Paint.Cap.ROUND);
+                      p.setShadowLayer(6, 0, 2, 0xcc000000);
+                      if (type == 0) {
+                          c.drawRoundRect(-22, -24, 22, 30, 6, 6, p);
+                          c.drawRoundRect(-10, -31, 10, -17, 4, 4, p);
+                          c.drawLine(-10, -3, 10, -3, p);
+                          c.drawLine(-10, 12, 10, 12, p);
+                      } else if (type == 1) {
+                          c.drawCircle(0, 0, 28, p);
+                          c.drawPoint(-10, -8, p);
+                          c.drawPoint(10, -8, p);
+                          c.drawArc(-15, -12, 15, 16, 25, 130, false, p);
+                      } else if (type == 2) {
+                          c.drawCircle(0, 0, 9, p);
+                          c.drawCircle(0, 0, 21, p);
+                          for (int n = 0; n < 8; n++) {
+                              c.drawLine(0, -22, 0, -30, p);
+                              c.rotate(45);
+                          }
+                      } else if (type == 3) {
+                          c.drawRoundRect(-34, -22, 34, 22, 6, 6, p);
+                          for (int n = -2; n <= 2; n++) c.drawPoint(n * 11, -8, p);
+                          for (int n = -2; n <= 2; n++) c.drawPoint(n * 11, 3, p);
+                          c.drawLine(-14, 13, 14, 13, p);
+                      } else if (type == 4) {
+                          c.drawLine(-22, -9, 0, 12, p);
+                          c.drawLine(0, 12, 22, -9, p);
+                      } else {
+                          for (int a = -1; a <= 1; a += 2)
+                              for (int b = -1; b <= 1; b += 2)
+                                  c.drawRoundRect(a * 14 - 10, b * 14 - 10, a * 14 + 10, b * 14 + 10, 5, 5, p);
+                      }
+                      p.clearShadowLayer();
+                      p.setStyle(Paint.Style.FILL);
+                      c.restore();
+                  }
+                  
+                  String label(Key k) {
+                      if (k.hint != null && k.hint.equals("p")) {
+                          String t = k.t.replace('\n', ' ');
+                          return t.length() > 34 ? t.substring(0, 34) + "…" : t;
+                      }
+                      return shift && mode == 0 && k.t.length() == 1 ? k.t.toUpperCase(tr) : k.t;
+                  }
 
                   protected void onDraw(Canvas c) {
-                      p.setStyle(Paint.Style.FILL);
-                      p.setShader(null);
                       Rect all = new Rect(0, 0, getWidth(), getHeight());
+                      p.setShader(null);
                       p.setColor(Color.BLACK);
-                      p.setFilterBitmap(true);
                       c.drawBitmap(bg, null, all, p);
-                      p.setColor(0x33000000);
+                      int hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+                      boolean night = hr < 7 || hr >= 20;
+                      p.setColor((autoTheme && night ? 0x60 : autoTheme ? 0x22 : 0x33) << 24);
                       c.drawRect(all, p);
+                      if (mode == 2 && emojiSearching) {
+                          text(c, emojiQuery.isEmpty() ? "Emoji ara…" : emojiQuery, 540 * u(), 62 * u(), 40);
+                      } else if (words()) {
+                  if (tools) icon(c, 5, 65 * u(), 62 * u());
+                  float left = tools ? 130 : 0, cell = (1080 - left) / 3;
+                  for (int n = 0; n < tips.size(); n++)
+                      text(c, tips.get(n), (left + n * cell + cell / 2) * u(), 62 * u(), 44);
+              } else if (tools) {
+                  for (int n = 0; n < 5; n++) icon(c, n, (n * 216 + 108) * u(), 62 * u());
+              }
+              if (mode == 3 && keys.size() == 2) text(c, panoOn ? "Pano boş" : "Pano kapalı", 540 * u(), (top() + 150) * u(), 46);
+                      long now = SystemClock.uptimeMillis();
+                      int light = Color.HSVToColor(new float[]{hue, 0.45f, 1f});
+                      float round = rnd * 0.56f * u();
                       for (Key k : keys) {
                           RectF r = k.r;
-                          float round = rnd * 0.56f * u();
-                          // animasyon: 0 = yeni basildi, 1 = bitti
-                          float q = Math.min(1, (android.os.SystemClock.uptimeMillis() - k.hit) / (float) anim);
+                          float raw = Math.min(1, (now - k.hit) / (float) anim);
+                          float q = raw;
                           c.save();
+                          if (opening) {
+                              float o = Math.max(0, Math.min(1, (now - openAt - r.top / getHeight() * 150) / 340f));
+                              float ov = 1 - (float) (Math.pow(2, -8 * o) * Math.cos(o * 11));
+                              c.translate(0, (1 - ov) * 160 * u());
+                              c.scale(0.94f + 0.06f * ov, 0.94f + 0.06f * ov, r.centerX(), r.centerY());
+                              if (o < 1) postInvalidateOnAnimation();
+                          }
                           if (q < 1) {
-                              float sc = 1 - 0.12f * (float) Math.sin(Math.PI * q) * (1 - q * 0.5f);
+                              double w = raw * Math.PI * 2.4;
+                              float decay = (float) Math.exp(-raw * 4.2);
+                              float sc = 1 - 0.16f * decay * (float) Math.sin(w);
                               c.scale(sc, sc, r.centerX(), r.centerY());
                               postInvalidateOnAnimation();
                           }
-                          boolean on = k == down || (k.t.equals("⇧") && shift);
-                          // mercek: tusun icinde arka plan buyutulmus gorunur
-                          Path lens = new Path();
-                          lens.addRoundRect(r, round, round, Path.Direction.CW);
+                          p.setShader(null);
+                      p.setColor(0x44000000); // golge
+                      c.drawRoundRect(r.left, r.top + 7 * u(), r.right, r.bottom + 7 * u(), round, round, p);
+                      Path shape = new Path();
+                          shape.addRoundRect(r, round, round, Path.Direction.CW);
                           c.save();
-                          c.clipPath(lens);
+                          c.clipPath(shape);
+                          c.save();
                           c.scale(1.25f, 1.25f, r.centerX(), r.centerY());
                           p.setShader(null);
                           p.setColor(Color.BLACK);
-                          c.drawBitmap(bg, null, all, p);
+                          c.drawBitmap(ice, null, all, p);
                           c.restore();
-                          int light = Color.HSVToColor(new float[]{hue, 0.45f, 1f});
-                          int a = glass * 2;
-                          p.setColor(Color.BLACK);
+                          boolean on = k == down || (k.t.equals("⇧") && shift);
                           p.setShader(new LinearGradient(0, r.top, 0, r.bottom,
-                              on ? (light & 0xffffff) | 0xcc000000 : Color.argb(a, 255, 255, 255),
-                              on ? (light & 0xffffff) | 0x77000000 : Color.argb(a / 4, 255, 255, 255), Shader.TileMode.CLAMP));
-                          c.drawRoundRect(r, round, round, p);
+                              on ? (light & 0xffffff) | 0xdd000000 : Color.argb(glass * 2, 255, 255, 255),
+                              on ? (light & 0xffffff) | 0x66000000 : Color.argb(glass / 2, 255, 255, 255), Shader.TileMode.CLAMP));
+                          c.drawRect(r, p);
+                      // ustte parlama, altta isik yansimasi
+                      p.setShader(new LinearGradient(0, r.top, 0, r.bottom,
+                          new int[]{0x66ffffff, 0x08ffffff, 0x00ffffff, 0x40ffffff},
+                          new float[]{0f, 0.45f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+                      c.drawRect(r, p);
                           if (q < 1) {
-                              Path clip = new Path();
-                              clip.addRoundRect(r, round, round, Path.Direction.CW);
-                              c.save();
-                              c.clipPath(clip);
                               p.setShader(null);
-                              p.setColor((light & 0xffffff) | ((int) (170 * (1 - q)) << 24));
-                              c.drawCircle(k.tx, k.ty, 20 * u() + q * r.width() * 1.2f, p);
-                              c.restore();
+                              float fade = (float) Math.exp(-raw * 3.2);
+                              int core = (int) (210 * fade);
+                              p.setColor((0x00ffffff) | (core << 24));
+                              c.drawCircle(k.tx, k.ty, 14 * u() + raw * r.width() * 0.55f, p);
+                              p.setShader(new RadialGradient(k.tx, k.ty, r.width() * 0.9f,
+                                  (0x00ffffff) | ((int) (90 * fade) << 24), 0x00ffffff, Shader.TileMode.CLAMP));
+                              c.drawCircle(k.tx, k.ty, r.width() * 0.9f, p);
+                              p.setShader(null);
                           }
+                          c.restore();
                           p.setStyle(Paint.Style.STROKE);
-                          p.setStrokeWidth(d);
+                          p.setStrokeWidth(3 * u());
                           p.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
                               new int[]{0xccffffff, 0x22ffffff, 0x77ffffff}, null, Shader.TileMode.CLAMP));
                           c.drawRoundRect(r, round, round, p);
                           p.setStyle(Paint.Style.FILL);
-                          p.setShader(null);
-                          p.setColor(Color.WHITE);
-                          p.setShadowLayer(6 * u(), 0, 2 * u(), 0x99000000);
-                          p.setTextAlign(Paint.Align.CENTER);
-                          p.setTextSize((k.t.equals("?123") || k.t.equals("abc") ? 40 : 58) * u());
-                          c.drawText(label(k), r.centerX(), r.centerY() - (p.ascent() + p.descent()) / 2, p);
-                          if (k.hint != null) {
-                              p.setTextSize(28 * u());
-                              c.drawText(k.hint, r.right - 16 * u(), r.top + 32 * u(), p);
-                          }
-                          if (k.t.equals(" ")) {
-                              p.setTextSize(36 * u());
-                              c.drawText("Türkçe", r.centerX(), r.centerY() + 12 * u(), p);
-                          }
-                          p.clearShadowLayer();
+                          boolean small = k.t.equals("?123") || k.t.equals("abc") || (mode == 3 && k.hint != null);
+                          if (k.t.equals("☺")) icon(c, 1, r.centerX(), r.centerY());
+                  else text(c, k.t.equals(" ") ? "Türkçe" : label(k), r.centerX(), r.centerY(), small || k.t.equals(" ") ? 40 : 58);
+                          if (mode == 0 && k.hint != null) text(c, k.hint, r.right - 16 * u(), r.top + 22 * u(), 28);
                           c.restore();
+                      }
+                      if (balloon && down != null && mode < 2 && down.t.length() == 1 && !" ⇧⌫☺↵".contains(down.t) && !secret()) {
+                          float x = down.r.centerX(), y = Math.max(70 * u(), down.r.top - 80 * u());
+                          p.setShader(null);
+                          p.setColor((Color.HSVToColor(new float[]{hue, 0.6f, 0.55f}) & 0xffffff) | 0xee000000);
+                          c.drawRoundRect(x - 62 * u(), y - 68 * u(), x + 62 * u(), y + 68 * u(), 40 * u(), 40 * u(), p);
+                          text(c, label(down), x, y, 80);
                       }
                   }
 
-                  // bosluga basilirsa en yakin tus secilir
+                  public boolean onTouchEvent(MotionEvent e) {
+                      int a = e.getActionMasked(), i = e.getActionIndex();
+                      float x = e.getX(i), y = e.getY(i);
+                      if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+                          if (x > capPx()) return true; // genis ekranda tuslarin sagindaki bos alan
+                          release();
+                          if (y < (top() - 30) * u()) {
+                      if (mode == 2 && emojiSearching) {
+                          int idx = (int) (x / (360 * u()));
+                          if (idx >= 0 && idx < etips.size()) {
+                              getCurrentInputConnection().commitText(etips.get(idx), 1);
+                              if (vib) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                          }
+                      } else if (words()) {
+                          float left = tools ? 130 : 0;
+                          if (x < left * u()) menu = true;
+                          else pick((int) ((x / u() - left) / ((1080 - left) / 3)));
+                      } else if (tools) tool((int) (x / (216 * u())));
+                  } else {
+                      menu = false;
+                              Key k = nearest(x, y);
+                              if (k != null) {
+                                  k.hit = SystemClock.uptimeMillis(); k.tx = x; k.ty = y; down = k; press(k, x);
+                                  if (spaceHeld && k.t.equals(" ")) { spaceId = e.getPointerId(i); spaceAt = k.hit; }
+                                  swiping = false;
+                                  swipePath = (mode == 0 && !emojiSearching && isLetterKey(k)) ? new StringBuilder(k.t) : null;
+                                  swipeLast = k;
+                              }
+                          }
+                      } else if (a == MotionEvent.ACTION_MOVE && swipePath != null) {
+                          Key k = nearest(e.getX(0), e.getY(0));
+                          if (k != null && k != swipeLast && isLetterKey(k)) {
+                              swipePath.append(k.t);
+                              swipeLast = k;
+                              swiping = swipePath.length() > 1;
+                              k.hit = SystemClock.uptimeMillis(); k.tx = e.getX(0); k.ty = e.getY(0); down = k;
+                          }
+                      } else if (a == MotionEvent.ACTION_MOVE && spaceHeld && cursor) {
+                          int si = e.findPointerIndex(spaceId);
+                          if (si < 0 || SystemClock.uptimeMillis() - spaceAt < 150) return true;
+                          float dx = e.getX(si) - startX;
+                          if (Math.abs(dx) > (moved ? 40 : 110) * u()) {
+                              sendDownUpKeyEvents(dx > 0 ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT);
+                              startX = e.getX(si);
+                              moved = true;
+                          }
+                      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_UP) release();
+                      invalidate();
+                      return true;
+                  }
+
+                  void release() {
+                      h.removeCallbacks(repeat);
+                      h.removeCallbacks(hold);
+                      if (spaceHeld && !moved) finish(" ");
+                      if (swiping && swipePath != null) {
+                          InputConnection ic = getCurrentInputConnection();
+                          String path = swipePath.toString().toLowerCase(tr);
+                          String w = swipeMatch(path);
+                          if (ic != null) {
+                              ic.deleteSurroundingText(1, 0); // ilk harf zaten basilmisti
+                              String out = w != null ? w : path;
+                              ic.commitText(cased(out, path) + " ", 1);
+                              learn(out);
+                          }
+                      }
+                      swiping = false;
+                      swipePath = null;
+                      spaceHeld = false;
+                      down = null;
+                  }
+
+                  boolean isLetterKey(Key k) {
+                      return k.t.length() == 1 && Character.isLetter(k.t.charAt(0))
+                          && !" ⇧⌫☺↵".contains(k.t) && !k.t.equals("abc") && !k.t.equals("123");
+                  }
+
+                  // ilk harf ve son harf eslesen, yolu alt-dizi olarak iceren en sik kelime
+                  String swipeMatch(String path) {
+                      if (path.length() < 2) return null;
+                      String best = null;
+                      for (String w : dict.keySet()) {
+                          if (w.length() < 2 || w.charAt(0) != path.charAt(0) || w.charAt(w.length() - 1) != path.charAt(path.length() - 1)) continue;
+                          if (subseq(path, w)) { best = w; break; }
+                      }
+                      if (best == null) for (String w : dict.keySet()) {
+                          if (w.length() < 2 || w.charAt(0) != path.charAt(0)) continue;
+                          if (subseq(path, w)) { best = w; break; }
+                      }
+                      return best;
+                  }
+
+                  boolean subseq(String path, String w) {
+                      int i = 0;
+                      for (int j = 0; j < w.length() && i < path.length(); j++) if (w.charAt(j) == path.charAt(i)) i++;
+                      return i == path.length();
+                  }
+
+                  void updateEmojiSearch() {
+                      etips = new ArrayList<>();
+                      String q = emojiQuery.trim().toLowerCase(tr);
+                      if (!q.isEmpty())
+                          for (int i = 0; i < ekeys.length && etips.size() < 3; i++)
+                              if (ekeys[i].contains(q))
+                                  for (String em : evals[i].split(" ")) {
+                                      if (etips.size() == 3) break;
+                                      if (!etips.contains(em)) etips.add(em);
+                                  }
+                      invalidate();
+                  }
+
                   Key nearest(float x, float y) {
                       Key best = null;
                       float min = Float.MAX_VALUE;
@@ -396,34 +939,62 @@ jobs:
                       return best;
                   }
 
-                  public boolean onTouchEvent(MotionEvent e) {
-                      int a = e.getActionMasked();
-                      if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
-                          int i = e.getActionIndex();
-                          h.removeCallbacks(repeat);
-                          h.removeCallbacks(hold);
-                          Key k = nearest(e.getX(i), e.getY(i));
-                          if (k != null) { down = k; k.hit = android.os.SystemClock.uptimeMillis(); k.tx = e.getX(i); k.ty = e.getY(i); press(k); if (k.hint != null) h.postDelayed(hold, 350); }
-                          invalidate();
-                      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_UP) {
-                          h.removeCallbacks(repeat);
-                          h.removeCallbacks(hold);
-                          down = null;
-                          invalidate();
-                      }
-                      return true;
+                  void show(int m) { mode = m; layoutKeys(); invalidate(); }
+
+                  void tool(int n) {
+                      if (n == 0) show(mode == 3 ? 0 : 3);
+                      else if (n == 1) show(mode == 2 ? 0 : 2);
+                      else if (n == 2) startActivity(new Intent(Keys.this, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                      else if (n == 3) ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker();
+                      else requestHideSelf(0);
                   }
 
-                  void press(Key k) {
+                  void pick(int n) {
+                      InputConnection ic = getCurrentInputConnection();
+                      if (ic == null || n < 0 || n >= tips.size()) return;
+                      String pre = word(), w = tips.get(n);
+                      learn(w);
+                      pair(prev(), w);
+                      ic.deleteSurroundingText(pre.length(), 0);
+                      ic.commitText(cased(w, pre) + " ", 1);
+                  }
+
+                  void press(Key k, float x) {
                       if (vib) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                      if (sound) ((AudioManager) getSystemService(AUDIO_SERVICE)).playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 0.6f);
                       InputConnection ic = getCurrentInputConnection();
                       if (ic == null) return;
-                      if (k.t.equals("⇧")) { shift = !shift; }
-                      else if (k.t.equals("⌫")) { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(repeat, 400); }
-                      else if (k.t.equals("?123") || k.t.equals("abc")) { if (emoji) { emoji = false; symbols = false; } else symbols = !symbols; layoutKeys(); }
-                      else if (k.t.equals("☺")) { emoji = !emoji; symbols = false; layoutKeys(); }
-                      else if (k.t.equals("↵")) { if (!sendDefaultEditorAction(true)) sendKeyChar('\n'); }
-                      else { ic.commitText(label(k), 1); }
+                      String t = k.t;
+                      if (mode == 3 && "p".equals(k.hint)) ic.commitText(t, 1);
+                      else if (mode == 2 && emojiSearching) {
+                          if (t.equals("⌫")) { if (emojiQuery.length() > 0) emojiQuery = emojiQuery.substring(0, emojiQuery.length() - 1); updateEmojiSearch(); }
+                          else if (t.equals("abc") || t.equals("✓")) { emojiSearching = false; emojiQuery = ""; show(2); }
+                          else if (t.equals(" ")) { emojiQuery += " "; updateEmojiSearch(); }
+                          else if (t.length() == 1 && Character.isLetter(t.charAt(0))) { emojiQuery += t; updateEmojiSearch(); }
+                      }
+                      else if (mode == 2 && "s".equals(k.hint)) { emojiSearching = true; emojiQuery = ""; etips.clear(); layoutKeys(); }
+                      else if (mode == 2 && k.hint != null) { cat = Integer.parseInt(k.hint); show(2); }
+                      else if (t.equals("⇧")) shift = !shift;
+                      else if (t.equals("⌫")) {
+                          CharSequence b = undoFrom == null ? null : ic.getTextBeforeCursor(undoFrom.length(), 0);
+                          if (b != null && b.toString().equals(undoFrom)) {
+                              ic.deleteSurroundingText(undoFrom.length(), 0);
+                              ic.commitText(undoTo, 1);
+                              learn(undoTo.toLowerCase(tr));
+                              learn(undoTo.toLowerCase(tr));
+                          } else { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); h.postDelayed(repeat, 400); }
+                          undoFrom = null;
+                      }
+                      else if (t.equals("?123")) show(1);
+                      else if (t.equals("abc")) show(0);
+                      else if (t.equals("☺")) show(2);
+                      else if (t.equals("↵")) { finish(""); if (!sendDefaultEditorAction(true)) sendKeyChar('\n'); }
+                      else if (t.equals(" ")) { spaceHeld = true; moved = false; startX = x; }
+                      else if (mode < 2 && ".,?!".contains(t)) finish(t);
+                      else {
+                          ic.commitText(label(k), 1);
+                          if (k.hint != null) h.postDelayed(hold, 350);
+                      }
                   }
               }
           }
