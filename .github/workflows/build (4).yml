@@ -139,7 +139,8 @@ jobs:
                   title("Özellikler");
                   String[][] c = {{"oneri", "Kelime önerisi"}, {"duzelt", "Yazım hatası düzeltme"}, {"liste", "Büyük kelime listesi"},
                       {"imlec", "Boşlukta kaydırıp imleç"}, {"pano", "Pano (7 gün saklar)"}, {"arac", "Üst araç çubuğu"}, {"sayi", "Sayı satırı"},
-                      {"balon", "Harf balonu"}, {"acilis", "Açılış animasyonu"}, {"ses", "Tuş sesi"}, {"vib", "Titreşim"}};
+                      {"balon", "Harf balonu"}, {"acilis", "Açılış animasyonu"}, {"ses", "Tuş sesi"}, {"vib", "Titreşim"},
+                      {"oto", "Otomatik gece/gündüz teması"}};
                   for (String[] x : c) {
                       Switch w = new Switch(this);
                       w.setText(x[1]);
@@ -362,7 +363,9 @@ jobs:
                   };
                   Board(Context c) { super(c); load(); }
 
-                  float u() { return getWidth() / 1080f; }
+                  // yatay ekranda klavye devasa buyumesin diye genislik sinirlanir
+                  float capPx() { return Math.min(getWidth(), 460 * getResources().getDisplayMetrics().density); }
+                  float u() { return capPx() / 1080f; }
                   float scale() { return (60 + boy) / 100f; }
 
                   void load() {
@@ -452,7 +455,8 @@ jobs:
                       WindowInsets in = getRootWindowInsets();
                       
                       total = top() + (numbers ? 5 : 4) * 140.5f * scale();
-                      setMeasuredDimension(width, (int) (total * width / 1080f) + nav);
+                      float eff = Math.min(width, 460 * getResources().getDisplayMetrics().density);
+                      setMeasuredDimension(width, (int) (total * eff / 1080f) + nav);
                   }
                   public WindowInsets onApplyWindowInsets(WindowInsets in) { requestLayout(); return in; }
                   protected void onSizeChanged(int w, int ht, int ow, int oh) { layoutKeys(); }
@@ -817,6 +821,7 @@ jobs:
                       int a = e.getActionMasked(), i = e.getActionIndex();
                       float x = e.getX(i), y = e.getY(i);
                       if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+                          if (x > capPx()) return true; // genis ekranda tuslarin sagindaki bos alan
                           release();
                           if (y < (top() - 30) * u()) {
                       if (mode == 2 && emojiSearching) {
